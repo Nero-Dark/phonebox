@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.11 — 2026-12-04
 
 - **Microphone selection / Output selection widgets › Devices to show (empty = all)**: a new option lets you tick
   off which audio input or output devices the widget lists on the phone; leave it empty to show every device of its
