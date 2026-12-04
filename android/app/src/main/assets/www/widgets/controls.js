@@ -248,12 +248,15 @@ function chooser(box, options, which) {
       if (signature !== 'unavailable:' + text) { signature = 'unavailable:' + text; empty(list, text); }
       return;
     }
-    const items = which === 'media' ? data.media || [] : which === 'plans' ? data.powerPlans || [] : (data.audio?.devices || []).filter(d => d.direction === which);
+    let items = which === 'media' ? data.media || [] : which === 'plans' ? data.powerPlans || [] : (data.audio?.devices || []).filter(d => d.direction === which);
+    // a picked device list narrows the chooser; empty or absent shows every device of its direction
+    const want = Array.isArray(options.devices) ? options.devices : [];
+    if (want.length) items = items.filter(d => want.includes(d.id));
     const role = options.role || 'all';
     const roleIndex = {console:0,media:1,communications:2}[role];
     const chosen = which === 'media' ? selectedPlayer(data, options)?.id : roleIndex != null && ['input','output'].includes(which)
       ? data.audio?.defaults?.[which+':'+roleIndex] : items.find(d => d.default || d.state === 'Active')?.id;
-    const key = JSON.stringify([items.map(i => [i.id, i.name]), chosen, layout, [...labels]]); if (key === signature) return; signature = key;
+    const key = JSON.stringify([items.map(i => [i.id, i.name]), chosen, layout, [...labels], want]); if (key === signature) return; signature = key;
     if (!items.length) { empty(list, which === 'media' ? tp('Start a media player on the computer') : tp('No compatible devices found')); return; }
     list.replaceChildren(...items.map(item => {
       const b = button(labels.get(item.name) || item.name, async () => {

@@ -2693,6 +2693,27 @@ function optionField(w, o, onValChange) {
       load();
       return field(h('div', { class: 'row', style: { gap: '8px' } }, select, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
     }
+    case 'device-list': {
+      // The audio devices of the option's direction (o.group): the ticked ones are the only ones the widget shows,
+      // and none ticked shows them all.
+      const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x.filter(Boolean) : []; };
+      const list = h('div', { class: 'opts' });
+      const load = async () => {
+        try {
+          const response = await fetch('/api/controls/state');
+          if (!response.ok) return;
+          const data = await response.json();
+          const items = (data.audio?.devices || []).filter(d => !o.group || d.direction === o.group);
+          const saved = cur();
+          list.replaceChildren(...items.map(item => h('label', { class: 'check' },
+            h('input', { type: 'checkbox', checked: saved.includes(item.id), onchange: (e) => {
+              set(o.key, items.filter(i => i.id === item.id ? e.target.checked : saved.includes(i.id)).map(i => i.id));
+            } }), item.name)));
+        } catch (_) { }
+      };
+      load();
+      return field(h('div', { class: 'row', style: { gap: '8px', alignItems: 'flex-start' } }, list, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
+    }
     case 'number':
       return field(h('input', { type: 'number', min: o.min, max: o.max, step: o.step, value: v ?? '', style: { maxWidth: '140px' }, onchange: (e) => set(o.key, e.target.value === '' ? o.default : Number(e.target.value)) }));
     case 'textarea':

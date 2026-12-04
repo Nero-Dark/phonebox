@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Microphone selection / Output selection widgets › Devices to show (empty = all)**: a new option lets you tick
+  off which audio input or output devices the widget lists on the phone; leave it empty to show every device of its
+  direction. The inspector draws a checklist of the live devices (with a refresh button) and the phone filters its
+  list to the picked ones.
 - **Settings › Phone connection › Wi-Fi ADB** (Android 11 or later): pair with the phone's *Wireless debugging* by its
   six-digit code and connect adb to it, so the app updater installs over Wi-Fi without the cable. Addresses must be an
   IP address on this network (or Tailscale) and a port; the code goes to adb on standard input and is never saved or
