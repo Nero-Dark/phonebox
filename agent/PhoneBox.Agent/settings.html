@@ -2707,7 +2707,7 @@ function optionField(w, o, onValChange) {
           const saved = cur();
           list.replaceChildren(...items.map(item => h('label', { class: 'check' },
             h('input', { type: 'checkbox', checked: saved.includes(item.id), onchange: (e) => {
-              set(o.key, items.filter(i => i.id === item.id ? e.target.checked : saved.includes(i.id)).map(i => i.id));
+              set(o.key, items.filter(i => i.id === item.id ? e.target.checked : cur().includes(i.id)).map(i => i.id));
             } }), item.name)));
         } catch (_) { }
       };

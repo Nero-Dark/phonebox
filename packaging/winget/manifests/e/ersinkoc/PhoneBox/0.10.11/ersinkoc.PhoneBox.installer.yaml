@@ -12,6 +12,6 @@ Dependencies:
 Installers:
 - Architecture: x64
   InstallerUrl: https://github.com/ersinkoc/phonebox/releases/download/v0.10.11/PhoneBoxAgent-0.10.11-win-x64.zip
-  InstallerSha256: A30A82796F902CFB3A6DDDA18BFCFF7FA1F91AD583496F8E9AEC62706839F749
+  InstallerSha256: D8F6F70A8E65BB5AA21EF7E2068068A26B927E4DD200480465B16A096937EC24
 ManifestType: installer
 ManifestVersion: 1.6.0
