@@ -98,6 +98,7 @@
       homeAssistant: { url: null, token: null },
       obs: { enabled: true, url: 'ws://127.0.0.1:4455', password: null },
       klipper: { enabled: true, printers: [{ name: 'Snapmaker U1', host: '192.168.1.50', port: 7125 }, { name: 'Voron', host: '192.168.1.51', port: 7125 }] },
+      octoPrint: { enabled: true, printers: [{ name: 'Ender 3', host: '192.168.1.60', port: 80 }, { name: 'Prusa MK3S', host: '192.168.1.61', port: 80 }] },
     };
     c = JSON.parse(JSON.stringify(c, (_, v) => v === null ? undefined : v)); // the agent leaves unset (null) settings out
     store.set('pb-demo-config', c);
@@ -185,7 +186,8 @@
       // like AgentConfig.ToPublic: the WorkBuddy switches as booleans, so the phone can follow them (the paths and
       // timeouts stay with the agent). showProgress is the switch the sessions widget's light sits behind.
       ...(c.workBuddy ? { workBuddy: { phoneApprovals: !!c.workBuddy.phoneApprovals, sessions: !!c.workBuddy.sessions,
-        onlyWhenAway: !!c.workBuddy.onlyWhenAway, showProgress: !!c.workBuddy.showProgress } } : {}),
+        onlyWhenAway: !!c.workBuddy.onlyWhenAway, showProgress: !!c.workBuddy.showProgress,
+        alwaysCountdownSec: c.workBuddy.alwaysCountdownSec ?? 10 } } : {}),
       // like the agent: the Home Assistant address (never the token), only while a page has a Home Assistant dashboard widget
       homeAssistant: (c.pages || []).some((p) => (p.widgets || []).some((w) => w.type === 'hadash' || (w.type === 'stack' && (w.options?.widgets || []).some((x) => x.type === 'hadash')))) ? // like the agent: also a Smart Stack card
         { url: c.homeAssistant?.url ?? null, alternatives: c.homeAssistant?.alternatives ?? [] } : null, // alternatives: what the agent finds for a .local name
@@ -226,9 +228,18 @@
     { tool: 'Fetch a web page', detail: 'https://docs.github.com/en/rest/pulls', description: '', project: 'blog-engine' },
     { tool: 'Write a file', detail: 'src/config/quota.json\n\n{ "weeklyCap": 10_000 }', description: 'Rewrite the quota config', project: 'docs-site', highRisk: true },
     { tool: 'Use context7 › resolve-library-id', detail: 'library: react-router', description: 'Look up the library id', project: 'blog-engine', highRisk: true },
+    // WorkBuddy's card for a read-only tool: Always allow (remembered for the workspace + tool on the agent) only while
+    // Settings › General › WorkBuddy › Allow always is on, see wbAlways below
+    { tool: 'Read a file', detail: 'src/config/quota.json', description: '', project: 'phonebox-dev', cwd: '/Users/me/work/phonebox-dev', source: 'WorkBuddy', always: true },
   ];
+  // like ClaudeHook.DecideAsync: a WorkBuddy card offers Always allow only with the switch on, and never for a question
+  // or a high-risk request; every other source keeps what the sample says (OpenCode's own cards)
+  const wbAlways = (s) => /workbuddy/i.test(s.source || '')
+    ? { always: s.always === true && store.get('pb-demo-config', null)?.workBuddy?.alwaysAllow === true && !s.highRisk && s.kind !== 'question' }
+    : {};
   function ask(sample, broadcast = true) {
-    const s = sample || SAMPLE_PROMPTS[Math.floor(Math.random() * SAMPLE_PROMPTS.length)];
+    const pick = sample || SAMPLE_PROMPTS[Math.floor(Math.random() * SAMPLE_PROMPTS.length)];
+    const s = { ...pick, ...wbAlways(pick) };
     const a = { id: Math.random().toString(16).slice(2, 10), source: 'Claude Code', session: 'demo', createdAt: now(), expiresAt: now() + 90e3, ...s };
     approvals.push(a);
     if (broadcast) bc.postMessage({ type: 'ask', sample: s, id: a.id });
@@ -358,7 +369,10 @@
   let muteKeys = ['mute']; // ids of the shortcuts whose command is builtin:mute; their state is the computer's
 
   // made-up OBS: streaming for a while, buttons and scenes work
-  const dc = { muted: false, deaf: false, in: 'c1', sharing: null, chatIn: null, chatSeen: false, noteAt: now() - 60000 }; // a fixed time, as the agent's notifications have
+  const dc = { muted: false, deaf: false, in: 'c1', sharing: null, chatIn: null, chatSeen: false, noteAt: now() - 60000, watched: {} }; // a fixed time, as the agent's notifications have
+  // servers a widget shows the channels of, until when (DiscordMonitor.Watch): their channels are "read" too, and
+  // the phone gets only how many are in one unless it is a favourite (DiscordFavorites.Shown)
+  const dcWatched = (c, gid) => (dc.watched[gid] || 0) > now() && shownWidgets(c).some((w) => w.type === 'discord' && w.options?.channels !== false);
   const obs = { streamingSince: now() - 754e3, recordingSince: 0, paused: false, scene: 'Desk', mic: false };
   function obsState() {
     return { enabled: true, control: true, snapshot: {
@@ -428,6 +442,9 @@
         { label: 'Weekly', percent: 27, resetsAt: n + 5.5 * 86400e3, windowSec: 604800 }] },
       { id: 'grok', name: 'Grok', plan: 'SuperGrok', updatedAt: n - 90e3, extra: 'Grok Build 28% · Grok Chat 13%', error: null, codex: null, source: 'local', limits: [
         { label: 'Weekly', percent: 41, resetsAt: n + 4.2 * 86400e3, windowSec: 604800 }] },
+      // off by default, so it shows only where a widget or the shared list picks Ollama
+      { id: 'ollama', name: 'Ollama', plan: '$14.50 left', updatedAt: n - 150e3, extra: 'Purchased $25.00', error: null, codex: null, source: 'local', limits: [
+        { label: 'Monthly', percent: 27.5, resetsAt: n + 18 * 86400e3, windowSec: 2592000 }] },
     ] };
   }
 
@@ -761,6 +778,34 @@
       store.set('pb-demo-version', cfgVersion() + 1);
       return json({ version: cfgVersion() });
     }
+    // a Checklist's items edited on the phone, one item at a time: the agent's rules (ChecklistEdit, #1252)
+    if (path.startsWith('/api/widget/') && path.endsWith('/checklist') && method === 'POST') {
+      const parts = path.split('/');
+      const op = q.get('op'), text = (q.get('text') ?? '').trim();
+      if (!['add', 'rename', 'remove'].includes(op)) return json({ error: 'op must be add, rename or remove' }, 400);
+      if (op !== 'remove' && (!text || text.length > 120 || [...(q.get('text') || '')].some((c) => { const n = c.charCodeAt(0); return n < 32 || (n >= 127 && n < 160) || n === 0x2028 || n === 0x2029; })))
+        return json({ error: 'text is empty, too long or has a line break' }, 400);
+      if (op !== 'add' && (!/^\d+$/.test(q.get('index') || '') || !q.has('expect'))) return json({ error: 'index expected' }, 400);
+      if (!/^\d+$/.test(q.get('version') || '')) return json({ error: 'version is missing' }, 400);
+      const c = await config();
+      const pg = (c.pages || []).find((p) => p.id === decodeURIComponent(parts[3]));
+      const w = pg && (pg.widgets || []).find((x) => x.id === decodeURIComponent(parts[4]));
+      if (!w) return json({ error: 'widget not found' }, 404);
+      if (w.type !== 'checklist') return json({ error: 'option not allowed' }, 400);
+      if (+q.get('version') !== cfgVersion()) return json({ error: 'changed' }, 409); // over newer settings, as in the agent
+      // as the agent and the panel read them (ChecklistEdit.Read, clItems): only texts, numbers and true/false count
+      const v = w.options?.items;
+      const items = (Array.isArray(v) ? v.filter((x) => ['string', 'number', 'boolean'].includes(typeof x)) : typeof v === 'string' ? v.split('\n') : ['Water the plants', 'Stretch', 'Inbox zero'])
+        .map((x) => String(x).trim()).filter(Boolean);
+      const at = +q.get('index');
+      if (op !== 'add' && (at >= items.length || items[at] !== q.get('expect').trim())) return json({ error: 'the list changed' }, 409);
+      if (op === 'add' && items.length >= 50) return json({ error: 'too many items' }, 400);
+      if (op === 'add') items.push(text); else if (op === 'rename') items[at] = text; else items.splice(at, 1);
+      w.options = { ...(w.options || {}), items };
+      store.set('pb-demo-config', c);
+      store.set('pb-demo-version', cfgVersion() + 1);
+      return json({ version: cfgVersion(), items });
+    }
     if (path.startsWith('/api/widget/') && path.endsWith('/discord-favorite') && method === 'POST') {
       const parts = path.split('/');
       const c = await config();
@@ -884,17 +929,20 @@
     if (path === '/api/obs') { const c = await config(); return json({ ...obsState(), enabled: c.obs?.enabled !== false, control: widgets(c).some((w) => w.type === 'obs' && w.options?.control === true) }); }
     if (path === '/api/discord') {
       const c = await config();
-      // who is in Lounge: only when a widget that shows channels wants it, as the agent does (DiscordFavorites.WantedRooms)
+      // who is in Lounge: only when a widget that shows channels wants it, as the agent does (DiscordFavorites.WantedRooms);
+      // with its server only open on the phone, just how many
       const lounge = shownWidgets(c).some((w) => w.type === 'discord' && w.options?.channels !== false
         && ((w.options?.favChannels || []).includes('c3') || ((w.options?.favGuilds || []).includes('g1') && !(w.options?.favChannels || []).includes('c1'))));
+      const loungeCount = !lounge && dcWatched(c, 'g1') ? 2 : null;
+      const standupCount = dcWatched(c, 'g2') ? 1 : null;
       if (!dcOn(c)) return json({ enabled: false, share: false, shareState: false, chat: false, chatTab: false, chatUnread: false, control: false, joinControl: false, widgetControl: false, chatControl: false, snapshot: null });
       return json({ enabled: true, share: dcShare(c), shareState: dcShareState(c), chat: dcChat(c), chatTab: dcChatTab(c), chatUnread: dcChat(c) && !dc.chatSeen, control: dcVoice(c), joinControl: dcVoice(c, 'join'), widgetControl: dcControl(c), chatControl: dcChatOpen(c), snapshot: {
         connected: true, error: null, user: 'demo', muted: dc.muted, deafened: dc.deaf, channelId: dc.in, channelName: dc.in ? 'Game night' : null, channelKind: dc.in ? 'voice' : null,
         inputMode: dc.ptt ? 'PUSH_TO_TALK' : 'VOICE_ACTIVITY', pttKey: true,
         members: dc.in ? [{ id: '1', name: 'demo', muted: dc.muted, deafened: dc.deaf }, { id: '2', name: 'Ada', muted: false, deafened: false, speaking: Math.floor(now() / 1500) % 2 === 0 }, { id: '3', name: 'Linus', muted: true, deafened: false }] : [],
         channels: [{ id: 'c1', name: 'Game night', guild: 'Friends', guildId: 'g1' }, { id: 'c3', name: 'Lounge', guild: 'Friends', guildId: 'g1',
-          people: lounge ? [{ id: '4', name: 'Grace', muted: false, deafened: false }, { id: '5', name: 'Alan', muted: true, deafened: false }] : null },
-          { id: 'c2', name: 'Stand-up', guild: 'Work', guildId: 'g2' }],
+          people: lounge ? [{ id: '4', name: 'Grace', muted: false, deafened: false }, { id: '5', name: 'Alan', muted: true, deafened: false }] : null, count: loungeCount },
+          { id: 'c2', name: 'Stand-up', guild: 'Work', guildId: 'g2', count: standupCount }],
         notifications: dcNotes(c) ? [{ ts: dc.noteAt, title: 'Ada', body: dcNoteText(c) ? 'are you joining?' : '' }, { ts: dc.noteAt - 45e3, title: 'Linus (#general, Friends)', body: dcNoteText(c) ? '@demo ready for the review?' : '' }] : [] } });
     }
     if (path === '/api/steam') return json({ enabled: true, snapshot: {
@@ -967,6 +1015,22 @@
         name: String(p.name || '').trim() || 'Printer', state: k.enabled === true ? 'connected' : 'off', errorKind: null,
         updated: k.enabled === true ? now() - 2000 - i * 2000 : null, job: k.enabled === true ? jobs[i] || idle : null })) });
     }
+    // Settings › OctoPrint printers › Test: OctoPrint's answer as a server with a connected printer would give it
+    if (path === '/api/octoprint/test' && method === 'POST') return json({ ok: true, errorKind: null, version: '1.10.3', state: 'Operational' });
+    // OctoPrint printers: the agent's last read of each printer, in the Klipper widget's shape (made up; never an address
+    // or a key). The first printer is printing, the second runs OctoPrint without a connection to the printer
+    if (path === '/api/octoprint') {
+      const k = (await config()).octoPrint || { enabled: true, printers: [{ name: 'Ender 3' }, { name: 'Prusa MK3S' }] };
+      const jobs = [
+        { status: 'printing', percent: 42, remainingSec: 4890, remainingAt: now() - 3000, elapsedSec: 3640, layer: null, layers: null,
+          file: 'Benchy_0.2mm_PLA', message: null, bed: 59.8, bedTarget: 60, chamber: null, tools: [{ index: 0, temp: 215, target: 215, color: null, material: null, active: false }] },
+        { status: 'offline', percent: null, remainingSec: null, remainingAt: null, elapsedSec: null, layer: null, layers: null,
+          file: null, message: null, bed: null, bedTarget: null, chamber: null, tools: [] },
+      ];
+      return json({ enabled: k.enabled === true, printers: (k.printers || []).slice(0, 4).map((p, i) => ({
+        name: String(p.name || '').trim() || 'Printer', state: k.enabled === true ? 'connected' : 'off', errorKind: null,
+        updated: k.enabled === true ? now() - 2000 : null, job: k.enabled === true ? jobs[i % 2] : null })) });
+    }
     // Bambu Lab printers: the agent's last report of each printer (made up; never an address, a serial number or a code)
     if (path === '/api/bambu') {
       const job = (status, percent, remainingMin, layer, layers, file, temps) => ({ status, percent, remainingMin, remainingAt: now() - 30000, layer, layers, file,
@@ -1021,6 +1085,14 @@
       const letter = ada ? 'A' : 'L', fill = ada ? '#7c3aed' : '#2563eb';
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="${fill}"/><text x="48" y="64" font-family="system-ui,sans-serif" font-size="48" font-weight="700" text-anchor="middle" fill="#fff">${letter}</text></svg>`;
       return new Response(svg, { headers: { 'Content-Type': 'image/svg+xml' } });
+    }
+    if (path === '/api/discord/watch' && method === 'POST') {
+      // like DiscordMonitor.Watch: only listed servers, only while a widget shows channels, for 30 s
+      const c = await config();
+      const ids = (q.get('guilds') || '').split(',').filter((g) => ['g1', 'g2'].includes(g));
+      if (!dcOn(c) || !shownWidgets(c).some((w) => w.type === 'discord' && w.options?.channels !== false)) return json({ watched: [] });
+      for (const g of ids) dc.watched[g] = now() + 30000;
+      return json({ watched: ids });
     }
     if (path === '/api/discord/share') {
       // screen share (off unless discord.screenShare is on): a few running apps; only the game shares directly
@@ -1316,6 +1388,19 @@
       return json({ error: 'code not in watchlist' }, 404);
     }
     if (path === '/api/workbuddy/hook') return json({ installed: false, path: '~/.workbuddy/settings.json' });
+    // what WorkBuddy's Allow always remembered (WorkBuddyAlways.ForSettings), with Forget (?key=) and Forget all
+    if (path === '/api/workbuddy/always') {
+      let list = store.get('pb-demo-wb-always', null) ?? [
+        { key: '/users/me/work/phonebox-dev|Read', name: 'phonebox-dev', path: '/Users/me/work/phonebox-dev', tool: 'Read', allowedAt: now() - 3600e3 },
+        { key: '/users/me/work/blog-engine|Grep', name: 'blog-engine', path: '/Users/me/work/blog-engine', tool: 'Grep', allowedAt: now() - 86400e3 },
+      ];
+      if (method === 'DELETE') {
+        list = q.has('key') ? list.filter((e) => e.key !== q.get('key')) : [];
+        store.set('pb-demo-wb-always', list);
+        return json({});
+      }
+      return json({ entries: list });
+    }
     if (path === '/api/guba') return json({
       posts: [{ id: 'demo-1', title: 'Morning market notes', author: 'Demo user', time: '2026-01-01 09:20', reads: 36, comments: 2 }],
       updated: now(),

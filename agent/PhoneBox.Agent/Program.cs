@@ -157,6 +157,7 @@ AddMonitor<MqttConnection>(builder.Services);
 AddMonitor<KlipperMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
 AddMonitor<BambuMonitor>(builder.Services);
+AddMonitor<OctoPrintMonitor>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 // covers from the Steam store for the games found outside Steam: asked only while a widget's option is on (checked per request)
 builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger<GameCovers>>(),
@@ -437,15 +438,8 @@ app.MapGet("/panel/{*file}", (string? file, HttpRequest req) =>
 {
     if (string.IsNullOrEmpty(file) && !req.Path.Value!.EndsWith('/')) return Results.Redirect("/panel/" + req.QueryString);
     file = string.IsNullOrEmpty(file) ? "index.html" : file;
-    // index.html, main.js, style.css… and the widget modules in widgets/
-    if (!System.Text.RegularExpressions.Regex.IsMatch(file, @"^(widgets/)?[A-Za-z0-9_.-]+$") || file.Contains("..")) return Results.NotFound();
-    var type = Path.GetExtension(file) switch
-    {
-        ".html" => "text/html; charset=utf-8",
-        ".js" => "text/javascript; charset=utf-8",
-        ".css" => "text/css; charset=utf-8",
-        _ => "application/octet-stream",
-    };
+    // index.html, main.js, style.css…, the widget modules in widgets/ and the font files in fonts/ (PanelFiles)
+    if (PanelFiles.ContentType(file) is not { } type) return Results.NotFound();
     return AppPaths.Resource("www/" + file) is { } s ? Results.Stream(s, type) : Results.NotFound();
 });
 app.MapGet("/favicon.ico", () => AppPaths.Resource("phonebox.ico") is { } s ? Results.Stream(s, "image/x-icon") : Results.NotFound());
@@ -460,8 +454,10 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     // the MQTT password is write-only for everyone, the desktop settings page included: it gets "passwordSet" instead
     MqttConfig.Redact(settings);
     SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
+    OllamaConfig.Redact(settings); // and the Ollama API key: "apiKeySet" instead
     KlipperConfig.Redact(settings); // and each Klipper printer's API key: "apiKeySet" instead
     BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead
+    OctoPrintConfig.Redact(settings); // and each OctoPrint printer's API key: "apiKeySet" instead
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
@@ -484,7 +480,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // after the stored keys are back in: a webhook key equal to a Wi-Fi key that was left out counts too
     if (LanKeysShared(body))
         return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
-    // the page never has the MQTT password, the Slack token or the printers' keys and codes: a save without one keeps it
+    // the page never has the MQTT password, the Slack token, the Ollama key or the printers' keys and codes: a save without one keeps it
     // (a printer's only for the printer at the address it was saved for), an empty one removes it
     if (ConfigStore.KeepWriteOnly(proposed, cfg.Get()))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
@@ -521,7 +517,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     return Results.Ok(new { version = savedVersion.ToString(CultureInfo.InvariantCulture) });
 });
 
-// Narrow write path for the phone: only the text of a Note widget may be changed.
+// Narrow write paths for the phone. This one changes only the text of a Note widget (NoteEdit); the two below change
+// only a Discord widget's favourites and a Checklist widget's items.
 // The text travels in the query string: the Android proxy forwards no request body.
 app.MapPost("/api/widget/{pageId}/{widgetId}/note", (string pageId, string widgetId, string? text, string? version, ConfigStore cfg) =>
 {
@@ -539,7 +536,7 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/note", (string pageId, string widge
     };
 });
 
-// The phone's other narrow write: a Discord widget's favourite servers and voice channels. Only an id the agent itself
+// Another narrow write: a Discord widget's favourite servers and voice channels. Only an id the agent itself
 // reported, only into that widget's two lists (DiscordFavorites). Query string only, like the note above.
 app.MapPost("/api/widget/{pageId}/{widgetId}/discord-favorite", (string pageId, string widgetId, string? kind, string? id, bool? on, string? version, ConfigStore cfg, DiscordMonitor dc) =>
 {
@@ -550,6 +547,23 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/discord-favorite", (string pageId, 
     return r.Status switch
     {
         200 => Results.Ok(new { version = r.Version }),
+        404 => Results.NotFound(new { error = r.Error }),
+        409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
+        _ => Results.BadRequest(new { error = r.Error }),
+    };
+});
+
+// The last narrow write: one item of a Checklist widget added, renamed or removed (ChecklistEdit), only into that
+// widget's items. Query string only, like the note above; a rename or remove names the item by its index and its text.
+app.MapPost("/api/widget/{pageId}/{widgetId}/checklist", (string pageId, string widgetId, string? op, string? index, string? text, string? expect, string? version, ConfigStore cfg) =>
+{
+    // always over the settings the phone has loaded, never over whatever is current: no version is refused (ChecklistEdit)
+    long? expected = long.TryParse(version, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
+    ChecklistEdit.Result r;
+    lock (IconCommit) r = ChecklistEdit.Apply(cfg, pageId, widgetId, op, index, text, expect, expected);
+    return r.Status switch
+    {
+        200 => Results.Ok(new { version = r.Version, items = r.Items }),
         404 => Results.NotFound(new { error = r.Error }),
         409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
         _ => Results.BadRequest(new { error = r.Error }),
@@ -801,6 +815,15 @@ app.MapGet("/api/bambu", (BambuMonitor bambu, ConfigStore cfg) =>
     Results.Json(new { enabled = cfg.Get().Bambu.Enabled, printers = bambu.Snapshot() }));
 app.MapPost("/api/bambu/test", async (BambuPrinter body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await BambuMonitor.TestAsync(BambuConfig.ForTest(body, cfg.Get().Bambu), ct)));
+// OctoPrint printers: each printer's name, the connection's state and its last state, for the OctoPrint printer widget
+// (never the address or the API key). The test, which asks the address typed in Settings, stays local.
+app.MapGet("/api/octoprint", (OctoPrintMonitor octo, ConfigStore cfg) =>
+{
+    var o = cfg.Get().OctoPrint; // one read: the switch and the printers come from the same save
+    return Results.Json(new { enabled = o.Enabled, printers = octo.Snapshot(o) });
+});
+app.MapPost("/api/octoprint/test", async (OctoPrintPrinter body, ConfigStore cfg, CancellationToken ct) =>
+    Results.Json(await OctoPrintMonitor.TestTypedAsync(body, cfg.Get().OctoPrint, ct)));
 app.MapPost("/api/mqtt/test", async (MqttConfig body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await MqttConnection.TestAsync(MqttConfig.ForTest(body, cfg.Get().Mqtt), ct)));
 
@@ -880,6 +903,11 @@ app.MapPost("/api/discord/chat/open", async (DiscordMonitor dc) =>
 app.MapGet("/api/discord/img", async (string kind, string id, string hash, DiscordMonitor dc, CancellationToken ct) =>
     await dc.ImageAsync(kind, id, hash, ct) is { } img
         ? Results.File(img.Data, img.Type, lastModified: null, entityTag: null, enableRangeProcessing: false) : Results.NotFound());
+// The servers a phone has open in a Discord widget (comma-separated ids the agent listed), renewed while they stay open:
+// how many are in their voice channels is read too. Ids only, checked and capped before anything else; read-only and
+// bounded, so no Control option; ignored unless a widget on an enabled page shows channels.
+app.MapPost("/api/discord/watch", (string? guilds, DiscordMonitor dc) =>
+    Results.Json(new { watched = dc.Watch(DiscordFavorites.WatchIds(guilds, DiscordMonitor.MaxWatched)) }));
 app.MapPost("/api/discord/{action}", async (string action, string? channel, DiscordMonitor dc) =>
     await dc.ActAsync(action, channel) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 
@@ -1229,6 +1257,12 @@ app.MapPost(WorkBuddyHook.Endpoint, async (HttpRequest req, ConfigStore cfg, App
 app.MapGet("/api/workbuddy/hook", () => Results.Json(new { installed = WorkBuddyHook.Installed(), path = WorkBuddyHook.SettingsPath }));
 app.MapPost("/api/workbuddy/hook", (ConfigStore cfg) => WorkBuddyHook.Configure(true, Port, cfg.Get().WorkBuddy.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/workbuddy/hook", (ConfigStore cfg) => WorkBuddyHook.Configure(false, Port, cfg.Get().WorkBuddy.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+// What WorkBuddy's Allow always remembered, for the settings page's list, and Forget / Forget all. Settings page only:
+// not in Lan.AllowedOverLan or UsbLink's list, so the phone can neither read the workspace paths nor clear them.
+app.MapGet("/api/workbuddy/always", () => WorkBuddyAlways.ForSettings() is { } list
+    ? Results.Json(list) : Results.StatusCode(StatusCodes.Status500InternalServerError));
+app.MapDelete("/api/workbuddy/always", (string? key) => WorkBuddyAlways.ForgetFromSettings(key)
+    ? Results.Ok() : Results.StatusCode(StatusCodes.Status500InternalServerError));
 
 // Pi and Gentle Shell approve through a Pi extension PhoneBox writes into the agent's extensions folder: a tool call
 // that changes something waits for the phone, and only a Deny blocks it (no phone, no answer or PhoneBox closed leaves
@@ -1348,7 +1382,8 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
         via = s?.Via,
         webView = s?.WebView,
         viewport = s?.Viewport,
-        webviewProblem = s is null ? null : WebViewDoctor.Diagnose(s.WebView, s.Model),
+        chromium = s?.Engine,
+        webviewProblem = s is null ? null : WebViewDoctor.Diagnose(s.WebView, s.Model, s.Engine),
         name = c.Phones.FirstOrDefault(p => p.Id == id)?.Name,
         pages = c.Phones.FirstOrDefault(p => p.Id == id)?.Pages,
     }).OrderByDescending(p => p.lastSeen ?? 0));

@@ -37,17 +37,23 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
-- **A tone for each sound** ([#1210](https://github.com/ersinkoc/phonebox/issues/1210)): a choice of four or five
-  built-in tones, generated on the phone, for the finished, permission prompt and notification sounds, each defaulting
-  to what it plays today; no `tone` field in `POST /api/notify` yet.
+- **Phone app updates over the paired Wi-Fi link** ([#1274](https://github.com/ersinkoc/phonebox/issues/1274),
+  [#1277](https://github.com/ersinkoc/phonebox/pull/1277)): for phones whose USB port only charges, "tap to update"
+  gets the release APK the agent verified (SHA256SUMS) over the paired link and hands it to Android's installer. Waiting
+  on device runs (Android 7, 8+, 12+ and a pinned panel) and fixes for a stuck status line and the first tap.
+- **Spotify browser widget** ([#1283](https://github.com/ersinkoc/phonebox/issues/1283)): first a fix for an idle
+  Spotify reading as disconnected and for `play-queued` losing the playlist context on a slow start; then playlists,
+  their tracks and Liked songs in their own widget. The new read scopes are asked only when that widget is used, reads
+  are paged and capped, play takes only URIs the agent handed out, and search comes later.
+- **Antigravity permission prompts on the phone** ([#1244](https://github.com/ersinkoc/phonebox/issues/1244),
+  [#215](https://github.com/ersinkoc/phonebox/issues/215)): through Antigravity's `PreToolUse` hook, once its
+  documentation is linked: off by default, an Install / Remove hook button with a backup, failing open to
+  Antigravity's own prompt, for commands, writes, MCP calls and tools that fetch URLs (read-only tools pass through), and
+  no Always allow at first.
 - **Lyrics translation through a LibreTranslate server you configure** ([#1206](https://github.com/ersinkoc/phonebox/issues/1206)):
   the Synced lyrics widget translates the current song on a tap, through a LibreTranslate URL (and optional key) set
   in the agent's settings. Off while no URL is set; only the lyric lines and the target language are sent, https or
   a private address only; the key never reaches the phone. Follows #1195, which used Google's keyless web endpoint.
-- **Discord voice channel counts for the server on screen** ([#1163](https://github.com/ersinkoc/phonebox/issues/1163)):
-  while a Discord widget shows a server's channels, the panel names the servers on screen (ids only) and the agent
-  reads who is in their voice channels for 30 s after the last call, at most 10 servers and 20 channels every 10 s,
-  within the request budget of #1168. Counts only for servers that aren't favourites, nothing stored.
 - **Several Claude Code accounts** ([#538](https://github.com/ersinkoc/phonebox/issues/538)): an opt-in list of extra
   Claude Code folders (`claude.extraCredentialDirs`, `{ label, dir }`), each with its own quota card as
   `claude@<label>`, read-only tokens and no fallback to another account. In three pull requests: the setting and the
@@ -200,6 +206,17 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
+- **Kodi in Now playing** ([#1278](https://github.com/ersinkoc/phonebox/issues/1278)): Kodi's JSON-RPC API as a Now
+  playing source, since Kodi on Windows doesn't publish to the system media session. Off by default; address, port,
+  optional username and a write-only password in Settings; local addresses only; read-only, polled only while a media
+  widget is on screen; a PRIVACY row and tests against recorded answers.
+- **Home Assistant voice commands, tap to talk** ([#1271](https://github.com/ersinkoc/phonebox/issues/1271)): a
+  widget button that recognizes speech on the phone (Dictation's code) and has the agent send the text to Home
+  Assistant's conversation API with its own token; HA's reply on the card, spoken only if a widget option says so. No
+  wake word or audio streaming in this step.
+- **qBittorrent widget** ([#1243](https://github.com/ersinkoc/phonebox/issues/1243)): speeds, counts and a short
+  torrent list through the Web API, read only while shown; pause and resume behind a switch, remove with a second tap
+  and never deleting files unless that is switched on too. Address, user and password stay on the computer.
 - **Tap the finished toast to bring the session's window forward** ([#1164](https://github.com/ersinkoc/phonebox/issues/1164)):
   tapping "Session finished" brings the window that holds that session to the front on the computer: the VS Code
   window for an extension session, the terminal for a CLI session, falling back to the editor or terminal app when
@@ -321,6 +338,10 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
 
 ## Waiting on someone else
 
+- **A browser as a panel client** ([#1242](https://github.com/ersinkoc/phonebox/issues/1242)): a Steam Deck, laptop
+  or tablet browser against a real agent. Needs a design first: today the app's proxy pins the agent's certificate and
+  holds the paired key out of the page's reach, and a browser has neither (a pairing step, short-lived per-browser
+  credentials, certificates on LAN or Tailscale addresses, revocation).
 - **Windows notifications on the phone** ([#975](https://github.com/ersinkoc/phonebox/issues/975)): the reverse of the
   phone bridge. Toasts from apps on an allow-list (empty by default, off by default) go to the paired phones like
   `/api/notify`, in memory only, never logged and not stored on the phone. Windows grants the notification listener to

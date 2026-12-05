@@ -583,6 +583,9 @@ W.quotas = {
 
     const isOverviewEnabled = () => o.showOverview === true;
 
+    // on unless the widget turns it off: older layouts have no such option
+    const isSessionDetailsEnabled = () => o.sessionDetails !== false;
+
     const getItems = () => {
       const want = getProviders();
       const items = quotaProviders().filter((p) => quotaWanted(want, p.id));
@@ -664,7 +667,7 @@ W.quotas = {
         const card = h('div', 'q-card' + (p.limits.length >= 4 ? ' q-card-compact' : ''));
         card.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
         card.style.flex = needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, p.limits.length) + 0.3);
-        card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.plan),
+        card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan),
           p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
         const compact = p.limits.length >= 4;
         const rings = h('div', 'q-rings' + (compact ? ' q-rings-grid' : ''));
@@ -686,7 +689,7 @@ W.quotas = {
         }
         if (!p.limits.length) rings.appendChild(h('div', 'q-reset', tp('No data')));
         card.append(rings);
-        if (p.id === 'codex' && p.codex) {
+        if (p.id === 'codex' && p.codex && isSessionDetailsEnabled()) {
           const c = p.codex;
           const details = h('div', 'q-details');
           if (c.model) details.append(h('div', 'q-detail', h('span', null, tp('Latest local session')), h('strong', null, c.model + (c.effort ? ` · ${c.effort}` : ''))));

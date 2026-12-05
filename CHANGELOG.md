@@ -1,11 +1,105 @@
 # Changelog
 
+## Unreleased
+
+- Sounds: a chime that plays after a quiet spell (a session finished, a permission prompt, a notification, a timer)
+  is no longer lost on slower phones. The panel lets its audio output sleep between chimes, and a phone can need
+  0.3–0.4 s after waking it before anything is heard; the tones now wait until it has woken and start 0.4 s later.
+  A wake that takes over 3 s drops the chime rather than ringing late (#1279, by [lshegll](https://github.com/lshegll)).
+- Night screen and AOD: the Wake button (shown while the computer can't be reached) wears the night screen's dim
+  colours instead of a bright pill, and drifts with the night clock when pixel shift is on, so it doesn't mark an OLED
+  screen over a night. It stays there to wake the computer (#1275, report by
+  [KaMilkshine233](https://github.com/KaMilkshine233)).
+- White theme: in the calendar, today's date on a Saturday or Sunday is readable again (light on the dark pill),
+  instead of grey on it.
+- **Discord** widget: the voice channels of a server open on screen (unfolded in the list, or chosen in Side by side)
+  show how many people are in them, not only favourites, and the server's 🔊 total counts them too. The panel names
+  the open servers (ids only) and the agent reads their channels for 30 s after the last call, at most 10 servers,
+  within the same 20 reads every 10 s as the favourites; only the counts reach the phone, and nothing is stored
+  (#1163, #1280, by [HighWolf](https://github.com/HighWolf)).
+- Wallpaper: a phone that starts before it can reach the computer (on Wi-Fi, often) shows the wallpaper once it can,
+  instead of a black background until the picture is changed. The panel loads the picture first, draws it once it
+  arrived, and tries again after 5 seconds, then later each time, up to every 5 minutes (#1266, report by
+  [xPach0](https://github.com/xPach0)).
+- **OctoPrint printer** widget (Web & data): printers run by OctoPrint, such as OctoPi on a Raspberry Pi, with the
+  state, progress, time left and finish time, the file and the temperatures, on the Klipper printer card. Up to four
+  printers in Settings › General › OctoPrint printers, on the local network only, each with an API key that never
+  reaches the phone. The agent only reads `/api/job` and `/api/printer`, every 5 seconds and only while a widget on an
+  enabled page shows the printer; it sends no command. Off by default, with a PRIVACY row and docs/OCTOPRINT.md
+  (#1264, #1265, by [yasinuruturk](https://github.com/yasinuruturk)).
+- Settings › Display › Theme: **Instrument**, a theme that makes the panel look like desk equipment: warm graphite
+  surfaces and cream text without glow, muted ink colours for the metrics with signal orange for what needs attention,
+  key caps with the shortcut's colour along the edge, and gauges that settle like a needle (no motion with reduced
+  motion on). With the accent left at the default teal it uses signal orange; a chosen accent is kept. The other themes
+  are unchanged (#1260, by [MarcozVD](https://github.com/MarcozVD)).
+- Settings › Display › Theme: **Terminal**, an old green-phosphor terminal: monospace type with a soft glow (JetBrains
+  Mono, VT323 and Share Tech Mono, bundled under the SIL Open Font License), static scanlines and a vignette, square
+  cards with corner ticks, segmented "loading" bars, `>` `$` `./` prompts and a blinking cursor after the date. The
+  metrics get their own phosphor shades, and status colours keep their meaning: amber for warnings, red for errors and
+  waiting sessions. Reduced motion stops the blinking and drops the scanlines; e-ink drops the scanlines, vignette and
+  glow. With the accent left at the default teal it uses phosphor green; a chosen accent is kept (finishes #1268, by
+  [DheerajPiduru52](https://github.com/DheerajPiduru52)).
+- **Checklist** widget: the items can be edited on the phone. The ✎ next to the count opens an editor with the list:
+  tap an item to rename it, ✕ removes it, and the field at the bottom adds one. Each change is saved on the computer at
+  once, through a narrow endpoint that changes only that widget's items, so every phone and Settings show the same
+  list; a list changed elsewhere in the meantime is reloaded instead of overwritten. Ticks stay on their items when
+  rows above them are removed or renamed, on this phone or elsewhere (#1252, request by [Maher-W](https://github.com/Maher-W)).
+- **AI quotas**: Ollama Cloud, a fifth provider. It reads `ollama.com/api/balance` with an API key saved in Settings ›
+  General › AI quotas & CodexBar (write-only, never sent to the phone) or, without one, `OLLAMA_API_KEY`, and asks only
+  while an enabled page shows Ollama: it is not ticked by default. Current plans show one **Monthly** limit with the
+  included dollars left; legacy plans show **Session** and **Weekly**. A PRIVACY row names the request (#1231, by
+  [bryan1993-HA](https://github.com/bryan1993-HA)).
+- Reply card (Reply from the phone when Claude Code finishes a turn): Claude's message fills the card and opens in
+  full, with the text field and Done at the bottom. A card with a text field but no answer buttons no longer keeps the
+  message to a quarter of the screen above an empty band (#1254, report by [tarmps](https://github.com/tarmps)).
+- WebView check: a phone whose WebView comes from its maker (Huawei's `com.huawei.webview` 15.0.4.326, Xiaomi's
+  `com.miui.webview`) is no longer reported as outdated from its own version number, which is not the Chromium version.
+  The phone app now also sends the Chromium version from its WebView's user agent, and the check uses that when it is
+  there; without it, only Google's, Chrome's and the open-source WebView's versions are read as Chromium versions
+  (#1255, report by [SKYL1NE-34](https://github.com/SKYL1NE-34)).
+- The macro help in Settings › Shortcuts mentions the `page:` step in every language, not only in English,
+  Portuguese (Brazil), Greek and Vietnamese (#1248).
+
+## 0.10.12 — 2026-12-04
+
+- Macros: a `page:` step switches the phone to a page: its id, its number (1 = first), `next` or `prev`. An id or a
+  number switches without the countdown and without the wait after a touch (the tap that ran the macro would otherwise
+  hold it back), and still waits while page switching is paused or a sheet or permission prompt is open; `next` and
+  `prev` step at once, as they do from `POST /api/goto/next`. The macro help in
+  Settings › Shortcuts lists each step on its own line (#1248, by [ferdau](https://github.com/ferdau)).
+- **AI quotas** and **CodexBar** widgets: **Show Codex's latest local session** in the widget editor. Turned off, the
+  Codex card shows only its limits, without the model, token and context-window block under them. It is on by default,
+  so a panel saved before keeps the block (#1247, by [gatikash](https://github.com/gatikash)).
+- Spotify: a refused request shows Spotify's own reason ("Premium required", for one), and an HTTP 403 says what
+  usually causes it: since February 2026 a Spotify app in Development Mode needs an owner with Premium, and
+  each account that connects listed under User Management in its dashboard (#1238, report by [Siddh-9595X](https://github.com/Siddh-9595X)).
+- **Microphone selection** and **Output selection** widgets: **Devices to show** narrows the list to the devices you
+  tick in the widget editor, from a checklist of the computer's devices; none ticked shows every device as before. A
+  ticked device that is not connected is skipped and stays ticked in the editor, marked unavailable; when none of them
+  is connected the widget says so (#1234, by [Nero-Dark](https://github.com/Nero-Dark)).
+- Settings › General › Display: each of the three sounds (a session finishes, a permission prompt appears, a
+  notification arrives) has its own tone, chosen next to its switch from Two beeps, Rising, Falling, Ding-dong and Soft
+  bell, with a **Play** button to hear the choice before saving. A select is enabled only while its sound is on. The
+  tones are made on the phone with Web Audio, with no sound files. A sound left alone keeps the tone it played before
+  (Rising when a session finishes, Two beeps for the other two), and a missing or unknown tone in the config falls back
+  to it. The volume, the quiet night screen and paused panel, and one chime for notifications that arrive together are
+  unchanged; `POST /api/notify` takes no tone (#1210, #1229, by [Varucard](https://github.com/Varucard)).
+- Linux: cover art of local files played in Audacious shows on the phone. Audacious writes the art to
+  `~/.cache/audacious/temp-XXXXXX` without an extension; that name is now accepted in that folder only, and the bytes
+  must still be an image (#1230, report by [Chainsawcraft](https://github.com/Chainsawcraft)).
+
 ## 0.10.11 — 2026-12-04
 
-- **Microphone selection / Output selection widgets › Devices to show (empty = all)**: a new option lets you tick
-  off which audio input or output devices the widget lists on the phone; leave it empty to show every device of its
-  direction. The inspector draws a checklist of the live devices (with a refresh button) and the phone filters its
-  list to the picked ones.
+**New widget:** Apps (this device), in the Personal category: the panel phone's own apps, with search and tap to
+open. Add it from the page editor's catalog.
+
+- WorkBuddy: **Always allow** on the approval card, behind a switch that is off by default (Settings › General ›
+  WorkBuddy). With it on, a request that only reads files on this computer (reading, listing or searching them) gets a
+  third button after a countdown; a tap is remembered per workspace and tool in `~/.workbuddy/phonebox-always.json`, and
+  the next matching request is allowed without a card, with a line in the agent's log naming the tool and the folder.
+  Web fetches and searches, commands, writes, MCP tools and questions always ask, and the agent refuses an Always for
+  them, before the countdown or with the switch off. The settings section lists what was remembered, with Forget and
+  Forget all. Claude Code's card keeps two buttons (#1220, by [elong365](https://github.com/elong365)).
 - **Settings › Phone connection › Wi-Fi ADB** (Android 11 or later): pair with the phone's *Wireless debugging* by its
   six-digit code and connect adb to it, so the app updater installs over Wi-Fi without the cable. Addresses must be an
   IP address on this network (or Tailscale) and a port; the code goes to adb on standard input and is never saved or

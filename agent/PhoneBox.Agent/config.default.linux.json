@@ -58,11 +58,13 @@
   // the running step's subject and the names of the files a turn touched are sentences from the chat, so with this off
   // the row still shows "3/7" and "3 files · +127 −40", only without the words. "progressDetail" shapes where the
   // step list lands on the phone: "off" keeps it to the details panel, "compact" draws a segment bar on the row,
-  // "full" expands every step under the row (needs showProgress; the names need shareSessionTitles too).
+  // "full" expands every step under the row (needs showProgress; the names need shareSessionTitles too). "alwaysAllow" (off)
+  // offers Always allow on a read-only request's approval card and remembers it per workspace and tool in
+  // ~/.workbuddy/phonebox-always.json; while it is off nothing remembered is applied and nothing new is remembered
   // "showUsage" puts what the model calls cost on the phone: today's and this month's tokens and credit, plus
   // the busiest models, read from the usage transcripts (aggregates only). Off by default: spending is yours
   // alone, and while it (or "sessions") is off that file is not read at all
-  "workBuddy": { "sessions": false, "showProgress": false, "shareSessionTitles": false, "showUsage": false, "phoneApprovals": false, "onlyWhenAway": false, "timeoutSec": 90, "progressDetail": "off" },
+  "workBuddy": { "sessions": false, "showProgress": false, "shareSessionTitles": false, "showUsage": false, "phoneApprovals": false, "onlyWhenAway": false, "timeoutSec": 90, "alwaysAllow": false, "alwaysCountdownSec": 10, "progressDetail": "off" },
   // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name
   "console": { "profiles": [] },
   // Phone mic (Windows, off by default): the phone's microphone played into a virtual cable ("endpoint", e.g. VB-CABLE's CABLE Input),
@@ -73,6 +75,9 @@
   "steam": { "enabled": false, "steamId": null, "apiKey": null },
   // Slack widget: paste the user token (xoxp-) of your own Slack app in Settings › General (see docs/SLACK.md); write-only there
   "slack": { "enabled": false, "token": null },
+  // Ollama quotas: paste an API key (ollama.com/settings/keys) in Settings › General › AI quotas & CodexBar, write-only there;
+  // without one the agent uses the OLLAMA_API_KEY environment variable
+  "ollama": { "apiKey": null },
   // MQTT broker (off by default; Settings › General › MQTT, see docs/MQTT.md). The agent connects, the phone never sees any of it.
   // "transport" is "tcp" or "websocket" (then "webSocketPath"). A broker with its own certificate is trusted only through "caFile" or
   // "pinnedFingerprint" (SHA-256); there is no way to skip the check. "password" is write-only in Settings. "willRetain" stays off
@@ -90,6 +95,10 @@
   // Each printer: "name", "host" (its IP address), "serial", "accessCode" (the LAN access code, write-only in Settings) and
   // "fingerprint" (its certificate's SHA-256, filled in by Test). The agent only reads the printers' reports.
   "bambu": { "enabled": false, "printers": [] },
+  // OctoPrint printers on the local network (off by default; Settings › General › OctoPrint printers, see docs/OCTOPRINT.md).
+  // Each printer: "name", "host" (its IP address), "port" (80 on OctoPi, 5000 for a hand install) and "apiKey" (an
+  // application key; write-only in Settings). The agent only reads the job and the temperatures and never sends a command.
+  "octoPrint": { "enabled": false, "printers": [] },
   "mqtt": { "enabled": false, "host": null, "port": 1883, "transport": "tcp", "webSocketPath": "/mqtt", "tls": false, "caFile": null, "pinnedFingerprint": null, "clientId": null, "username": null, "keepAliveSec": 60, "cleanSession": true, "willTopic": null, "willPayload": null, "willQos": 0, "willRetain": false, "subscriptions": [], "actions": [] },
 
   // Night mode: between these times the screen dims and only the clock stays. Tap to wake it for 30 s.
@@ -98,7 +107,7 @@
 
   // Clock seconds, return to the first page after N idle seconds (0 = never), vibrate on session events, a message when a session finishes,
   // switch pages with the phone's volume keys
-  "display": { "eInk": false, "showSeconds": true, "weekStart": "monday", "idleReturnSec": 90, "vibrate": true, "finishToast": true, "finishToastSec": 3, "finishSound": false, "approvalSound": false, "notifySound": false, "finishSoundVolume": 70, "volumeKeys": true, "pixelShift": false, "controlsTop": false, "controlsSide": "none", "tabletRows": false, "pageBar": "dots", "pageBarSide": "bottom", "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "standby": "off", "standbyGraceSec": 30, "rotationEnabled": false, "rotationSec": 15, "rotationPages": null },
+  "display": { "eInk": false, "showSeconds": true, "weekStart": "monday", "idleReturnSec": 90, "vibrate": true, "finishToast": true, "finishToastSec": 3, "finishSound": false, "approvalSound": false, "notifySound": false, "finishTone": "rising", "approvalTone": "beeps", "notifyTone": "beeps", "finishSoundVolume": 70, "volumeKeys": true, "pixelShift": false, "controlsTop": false, "controlsSide": "none", "tabletRows": false, "pageBar": "dots", "pageBarSide": "bottom", "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "standby": "off", "standbyGraceSec": 30, "rotationEnabled": false, "rotationSec": 15, "rotationPages": null },
 
   // Plex music control (Caldera Amp or another Plex Companion player): the server address and token, and the player address.
   // None of these go to the phone; the token is sent only to the server, never to the player.
