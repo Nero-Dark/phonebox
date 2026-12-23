@@ -170,9 +170,10 @@ public sealed class BasaltMonitor(ConfigStore config, ILogger<BasaltMonitor> log
             {
                 last = cur;
                 CancelRefresh();
-                // A new address is a new engine: refresh it at once, not at the next poll (which can be an hour
-                // away at the maximum interval). Run it off the watcher so another address change is still
-                // noticed, and let the newest change cancel the retired walk.
+                // A new address is a new engine: refresh it at once while a phone widget is watching, not at
+                // the next poll (which can be an hour away at the maximum interval). Run it off the watcher
+                // so another address change is still noticed, and let the newest change cancel the retired
+                // walk. An idle panel's new engine waits for the next ask instead.
                 var generation = ++_addressGeneration;
                 _ = RefreshAfterAddressChangeAsync(ct, generation);
             }
@@ -182,6 +183,14 @@ public sealed class BasaltMonitor(ConfigStore config, ILogger<BasaltMonitor> log
     private async Task RefreshAfterAddressChangeAsync(CancellationToken ct, int generation)
     {
         if (generation != _addressGeneration) return;
+        // An idle panel is not watching the new engine: refreshing at once would ask it for nobody. The
+        // change already hides the old snapshot; the poll timer is reset so the next ask is not delayed by
+        // the old engine's interval, and the poll loop takes it from there.
+        if (!RecentlyAsked())
+        {
+            Interlocked.Exchange(ref _lastPollTicks, 0);
+            return;
+        }
         try { await RefreshAsync(ct); }
         catch (OperationCanceledException) { }
     }
@@ -360,11 +369,12 @@ public sealed class BasaltMonitor(ConfigStore config, ILogger<BasaltMonitor> log
     }
 
     // The engine's own numbers arrive as floats (tok_s 195.123456): a tenth is all the card shows, and rounding
-    // keeps the payload small on the USB and Wi-Fi hops.
+    // keeps the payload small on the USB and Wi-Fi hops. A number too big to hold (1e400 parses as infinity)
+    // reads as null: a non-finite double would fail the answer's own JSON serialization.
     private static double? Dbl(JsonElement? o, string name)
     {
         if (o is not { } x || x.ValueKind != JsonValueKind.Object || !x.TryGetProperty(name, out var v)) return null;
-        return v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? Math.Round(d, 1) : null;
+        return v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && double.IsFinite(d) ? Math.Round(d, 1) : null;
     }
 
     private static IReadOnlyList<int>? Ints(JsonElement? o, string name)
@@ -386,7 +396,7 @@ public sealed class BasaltMonitor(ConfigStore config, ILogger<BasaltMonitor> log
         foreach (var el in arr.EnumerateArray())
         {
             if (list.Count >= MaxArrayItems) break;
-            if (el.ValueKind == JsonValueKind.Number && el.TryGetDouble(out var d)) list.Add(Math.Round(d, 1));
+            if (el.ValueKind == JsonValueKind.Number && el.TryGetDouble(out var d) && double.IsFinite(d)) list.Add(Math.Round(d, 1));
         }
         return list;
     }

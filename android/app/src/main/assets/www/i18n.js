@@ -17873,12 +17873,12 @@
   // Basalt engine: the settings card (STRINGS), the widget catalog entry (CATALOG — the name is the
   // product name, the description a full sentence) and the widget's on-screen literals (panel — keyed by the
   // English text, for PANEL). The address, refresh and remove-key labels carry the same text as llama-swap's
-  // server address and refresh and Ollama's remove-key. Their translations are materialized in BASELT_LABELS
+  // server address and refresh and Ollama's remove-key. Their translations are materialized in BASALT_LABELS
   // below instead of being read from STRINGS at runtime: the packs for a dozen languages merge into the
   // dictionaries only after i18n.js has run (the kicker in index.html), so a live lookup would be
   // empty for them on the panel page. English has no PANEL table
   // (its literals are the text itself), so the panel entries skip it.
-  const BASELT_DESC = 'The local Basalt engine\'s status: the live decode speed and its recent window, the expert map (where each expert lives and where the last request\'s lookups went), the slot and cache pressure, the request totals and the models. The address is set in Settings › General › Basalt.';
+  const BASALT_DESC = 'The local Basalt engine\'s status: the live decode speed and its recent window, the expert map (where each expert lives and where the last request\'s lookups went), the slot and cache pressure, the request totals and the models. The address is set in Settings › General › Basalt.';
   const basaltI18n = {
     en: { title: 'Basalt engine', hint: 'Show the local Basalt engine\'s status on a Basalt widget: the live decode speed, the expert map, the slot and cache pressure, the request totals and the models (off by default). The agent asks the engine over your usual PhoneBox link, USB and Wi-Fi alike, and only while a widget shows it. The API key stays on this computer.', key: 'API key (the engine\'s, for its /v1 and /metrics endpoints)', desc: 'The local Basalt engine\'s status: the live decode speed and its recent window, the expert map (where each expert lives and where the last request\'s lookups went), the slot and cache pressure, the request totals and the models. The address is set in Settings › General › Basalt.' },
     tr: { title: 'Basalt motoru', hint: 'Yerel Basalt motorunun durumunu bir Basalt widget’ında gösterin: canlı decode hızı, uzman haritası, yuva ve önbellek yoğunluğu, istek toplamları ve modeller (varsayılan olarak kapalı). Aracı yazılım motoru her zaman kullandığınız PhoneBox bağlantısıyla, USB ve Wi-Fi fark etmez, ve yalnızca bir widget bunu gösterirken sorar. API anahtarı bu bilgisayarda kalır.', key: 'API anahtarı (motorun kendi, /v1 ve /metrics uç noktaları için)', desc: 'Yerel Basalt motorunun durumu: canlı decode hızı ve son penceresi, uzman haritası (her uzman nerede yaşıyor ve son isteğin başvuruları nereye yöneldi), yuva ve önbellek yoğunluğu, istek toplamları ve modeller. Adres Ayarlar › Genel › Basalt bölümünden ayarlanır.', setAddress: 'Sunucu adresini Ayarlar › Genel › Basalt bölümünde ayarlayın.', offline: 'Basalt çevrimdışı.', panel: { 'Decode': 'Kod çözme', 'Experts': 'Uzmanlar', 'In flight': 'İşlemde', 'KV cache': 'KV önbelleği', 'Cache hit': 'Önbellek isabeti', 'Requests': 'İstekler', 'Prompt tokens': 'İstem tokenları', 'VRAM': 'VRAM', 'Peer card': 'Eş kart', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'kuyruk', 'in VRAM': 'VRAM’de', 'Loading…': 'Yükleniyor…', 'Active': 'Etkin', 'Loaded': 'Yüklü', 'No model loaded': 'Model yüklü değil', 'loaded': 'yüklü', 'asleep': 'uykuda', 'unloaded': 'yüklenmedi' } },
@@ -17907,7 +17907,7 @@
     'zh-Hant': { title: 'Basalt 引擎', hint: '在 Basalt 小工具上顯示本地 Basalt 引擎的狀態：即時解碼速度、專家地圖、插槽與快取壓力、請求總量以及模型清單（預設關閉）。代理程式會透過常用的 PhoneBox 連線詢問引擎（USB 和 Wi-Fi 均可），並且只在小工具顯示時詢問。API 金鑰保留在這台電腦上。', key: 'API 金鑰（引擎的，供其 /v1 和 /metrics 端點使用）', desc: '本地 Basalt 引擎的狀態：即時解碼速度及其最近視窗、專家地圖（每個專家住在哪裡、最後一次請求的查找去了哪裡）、插槽與快取壓力、請求總量以及模型清單。地址在 設定 › 一般 › Basalt 中設定。', setAddress: '在 設定 › 一般 › Basalt 中設定伺服器位址。', offline: 'Basalt 處於離線狀態。', panel: { 'Decode': '解碼', 'Experts': '專家', 'In flight': '進行中', 'KV cache': 'KV 快取', 'Cache hit': '快取命中', 'Requests': '請求數', 'Prompt tokens': '提示詞 Token', 'VRAM': 'VRAM', 'Peer card': '副顯卡', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': '佇列', 'in VRAM': '在 VRAM 中', 'Loading…': '載入中…', 'Active': '活躍', 'Loaded': '已載入', 'No model loaded': '未載入模型', 'loaded': '已載入', 'asleep': '休眠', 'unloaded': '已卸載' } },
   };
   // The llama-swap and Ollama translations of the three shared labels, materialized (see above).
-  const BASELT_LABELS = {
+  const BASALT_LABELS = {
     en: ['Server address (empty = off)', 'Refresh every (seconds)', 'Remove the saved key'],
     tr: ['Sunucu adresi (boş = kapalı)', 'Yenileme aralığı (saniye)', 'Kayıtlı anahtarı kaldır'],
     de: ['Serveradresse (leer = aus)', 'Aktualisieren alle (Sekunden)', 'Gespeicherten Schlüssel entfernen'],
@@ -17935,12 +17935,12 @@
     'zh-Hant': ['伺服器位址（留空 = 關閉）', '重新整理間隔（秒）', '移除已儲存的金鑰'],
   };
   for (const [lang, s] of Object.entries(basaltI18n)) {
-    const [url, refresh, keyRemove] = BASELT_LABELS[lang];
+    const [url, refresh, keyRemove] = BASALT_LABELS[lang];
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, {
       's.basalt.title': s.title, 's.basalt.hint': s.hint, 's.basalt.key': s.key,
       's.basalt.url': url, 's.basalt.refresh': refresh, 's.basalt.keyRemove': keyRemove,
     });
-    CATALOG[lang] = { ...CATALOG[lang], Basalt: 'Basalt', [BASELT_DESC]: s.desc };
+    CATALOG[lang] = { ...CATALOG[lang], Basalt: 'Basalt', [BASALT_DESC]: s.desc };
     // Four of this card's literals are shared with other widgets (In flight, CPU, Loading…, Active) and keep
     // the translation their first widget established; this card's own literals fill the gaps in place.
     if (lang !== 'en') {

@@ -47,15 +47,21 @@ W['basalt'] = {
       : String(n);
     const show = (el, on) => { el.style.display = on ? '' : 'none'; };
     const SVG = 'http://www.w3.org/2000/svg';
-    // the recent decode-speed window as a sparkline: one point per sample, scaled to the window's own max
+    // the recent decode-speed window as a sparkline: one point per sample, scaled to the window's own max;
+    // x spans the viewBox whatever the count, so a short window fills the card instead of hugging the left
+    // edge. The lone sample an empty window reads as draws as a flat line, which a point alone cannot.
     const spark = (vals) => {
       const svg = document.createElementNS(SVG, 'svg');
       svg.setAttribute('class', 'bs-spark');
       svg.setAttribute('viewBox', '0 0 60 20');
       svg.setAttribute('preserveAspectRatio', 'none');
       const max = Math.max(1, ...vals);
+      const y = (v) => (19 - (v / max) * 18).toFixed(1);
+      const n = vals.length;
+      const points = n === 1 ? `0,${y(vals[0])} 59,${y(vals[0])}`
+        : vals.map((v, i) => `${(i * 59 / (n - 1)).toFixed(1)},${y(v)}`).join(' ');
       const pl = document.createElementNS(SVG, 'polyline');
-      pl.setAttribute('points', vals.map((v, i) => `${i},${(19 - (v / max) * 18).toFixed(1)}`).join(' '));
+      pl.setAttribute('points', points);
       svg.append(pl);
       return svg;
     };

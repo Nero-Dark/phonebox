@@ -3123,7 +3123,9 @@ export function handleEvent(e) {
     else requestPage(e.data);
   }
   else if (e.kind === 'back' && e.data) requestBack(e.data.rule);
-  else if (e.kind === 'refresh') { loadConfig(); loadQuotas(); loadLlamaSwap(); loadBasalt(); loadWork(); loadPush(); loadWeather(true); loadCalendar(); }
+  // basalt alone is gated here: every ask keeps the agent polling the engine, and llama-swap's monitor
+  // polls on its own schedule either way
+  else if (e.kind === 'refresh') { loadConfig(); loadQuotas(); loadLlamaSwap(); if (anyNeeds('basalt')) loadBasalt(); loadWork(); loadPush(); loadWeather(true); loadCalendar(); }
   else if (e.kind === 'reload') location.reload();
 }
 
@@ -5738,6 +5740,9 @@ export async function loadConfig() {
       if (changed) {
         nightBeforeBuild();
         buildLayout();
+        // the card's first ask: at setOnline nothing was mounted yet to gate on (this config is what mounts
+        // the widgets), so a page showing the widget asks from here instead of waiting for the 30 s tick
+        if (anyNeeds('basalt')) loadBasalt();
         applyDisplay();
         renderMinimizeEntries();
         setTimeout(renderMinimizeEntries, 600); // unpinning stops the lock task on the UI thread, a moment after setPinned returns
@@ -5903,7 +5908,8 @@ export function setOnline(on) {
   document.body.classList.toggle('offline', !on);
   if (on) { wakeAt = 0; clearInterval(wakeTicker); wakeTicker = 0; }
   wakeRender();
-  if (on && online !== true) { loadConfig(); loadQuotas(); loadLlamaSwap(); loadBasalt(); loadWork(); loadPush(); loadApprovals(); loadCalendar(); }
+  // the basalt gate keeps a reconnect from asking the engine while no widget shows it (as wokeUp does)
+  if (on && online !== true) { loadConfig(); loadQuotas(); loadLlamaSwap(); if (anyNeeds('basalt')) loadBasalt(); loadWork(); loadPush(); loadApprovals(); loadCalendar(); }
   const changed = online !== on;
   if (!on && changed) {
     offlineGeneration++;

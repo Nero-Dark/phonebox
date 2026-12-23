@@ -3417,7 +3417,7 @@ public sealed partial class ConfigStore(string path)
     }
 
     /// <summary>The Basalt engine's address is normalized exactly like the llama-swap router's: an http(s) base
-    /// address with no query or fragment. The engine's endpoints (health, v1/models, v1/chat/completions) are
+    /// address with no query or fragment. The engine's endpoints (health, v1/models, metrics) are
     /// joined onto it as relative paths.</summary>
     internal static string NormalizeBasaltUrl(string? u) => NormalizeLlamaSwapUrl(u);
 

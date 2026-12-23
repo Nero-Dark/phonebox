@@ -78,7 +78,7 @@
   // llama-swap (the local LLM router) stats on the phone: its address (empty = off) and the poll interval in seconds
   "llamaSwap": { "url": "", "refreshSeconds": 60 },
   // Basalt (the local inference engine behind basalt-hub) on the phone: its address (empty = off; the widget
-  // embeds the engine's own web interface, proxied through the agent), the API key its /v1 endpoints require
+  // shows the engine's status and nothing else), the API key its /v1 and /metrics endpoints require
   // (write-only, like the Ollama key) and the poll interval in seconds
   "basalt": { "url": "", "apiKey": null, "refreshSeconds": 30 },
   // Corsair headsets, mice and keyboards, AULA / AJAZZ wireless keyboards and VGN wireless mice on their 2.4 GHz

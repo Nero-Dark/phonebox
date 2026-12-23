@@ -180,6 +180,22 @@ public sealed class BasaltMonitorTests : IDisposable
         Assert.True(mon.Snapshot()!.Connected);
     }
 
+    [Fact(DisplayName = "A changed address refreshes at once only while a phone widget has asked")]
+    public async Task AddressChangeRefreshNeedsARecentAsk()
+    {
+        var engine = Engine(PathRespond);
+        var mon = Monitor(engine, apiKey: "k1");
+        var generation = (int)typeof(BasaltMonitor).GetField("_addressGeneration", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(mon)!;
+        var refresh = typeof(BasaltMonitor).GetMethod("RefreshAfterAddressChangeAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        // an idle panel is not watching the new engine: the change must not ask it for nobody
+        await (Task)refresh.Invoke(mon, [CancellationToken.None, generation])!;
+        Assert.Empty(engine.Calls);
+        // a widget has asked within the idle gap: the new engine is read at once, not at the next poll
+        mon.NotePhoneAsk();
+        await (Task)refresh.Invoke(mon, [CancellationToken.None, generation])!;
+        Assert.NotEmpty(engine.Calls);
+    }
+
     [Fact(DisplayName = "Cancelling a refresh source its owner already disposed does not end the watcher")]
     public void CancelRefreshSurvivesADisposedSource()
     {
@@ -210,6 +226,20 @@ public sealed class BasaltMonitorTests : IDisposable
         Assert.Equal(1024, m.ExpertTier!.Count);
         Assert.Equal(1024, m.ExpertRouted!.Count);
         Assert.Equal(12.3, m.History[0]);
+    }
+
+    [Fact(DisplayName = "A number too big to hold reads as null instead of breaking the answer")]
+    public async Task NonFiniteNumbersAreNotPublished()
+    {
+        // 1e400 parses as infinity: published as it is, it would fail the answer's JSON serialization on
+        // every ask until a later refresh replaced the snapshot
+        var body = """{"live":{"tok_s":1e400},"history":{"tok_s":[12.34,1e400,-1e400]},"experts_map":{"tier":[0],"routed":[3.36,1e400]}}""";
+        var mon = Monitor(Engine((_, _) => Json(HttpStatusCode.OK, body)), apiKey: "k1");
+        await mon.RefreshAsync();
+        var m = mon.Snapshot()!.Metrics!;
+        Assert.Null(m.TokS);
+        Assert.Equal(new double[] { 12.3 }, m.History);
+        Assert.Equal(new double[] { 3.4 }, m.ExpertRouted);
     }
 
     [Fact(DisplayName = "The poll loop stays asleep until a phone widget has asked for the card")]

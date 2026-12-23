@@ -70,6 +70,38 @@ test('basalt shows the live speed, the engine state and its version', async ({ p
   await expect(page.locator('.bs-spark polyline')).toHaveCount(1);
 });
 
+test('basalt stretches the sparkline across the card however few samples the window holds', async ({ page }) => {
+  await open(page);
+  // a short window fills the whole viewBox instead of hugging its left edge
+  await basalt(page, { ...connected, history: [10, 20, 15] });
+  const xs = (await page.locator('.bs-spark polyline').getAttribute('points')).split(' ').map(p => Number(p.split(',')[0]));
+  expect(xs[0]).toBe(0);
+  expect(xs.at(-1)).toBe(59);
+  // an empty window reads as one zero sample and draws as a flat line, which a lone point cannot
+  await basalt(page, { ...connected, history: [] });
+  expect(await page.locator('.bs-spark polyline').getAttribute('points')).toBe('0,19.0 59,19.0');
+});
+
+test('a page without the widget never asks the agent for basalt data', async ({ page }) => {
+  // the demo simulates the agent inside fetch (demo.js patches window.fetch), so there is no network request
+  // to count: D.basalt is set by loadBasalt alone, whether it holds anything is whether the engine was asked
+  const asked = () => page.evaluate(async () => !!(await import('/panel/main.js')).D.basalt);
+  const withWidgets = (widgets) => ({ night: { enabled: false }, rules: [], shortcuts: [], display: { language: 'en' }, pages: [{ id: 'one', title: 'One', widgets }] });
+  // the positive control: with the widget on the page the boot ask arrives (the demo does not serve it: offline)
+  await page.goto('/panel/');
+  await page.evaluate((c) => { localStorage.clear(); localStorage.setItem('pb-demo-config', JSON.stringify(c)); }, withWidgets(config().pages[0].widgets));
+  await page.reload();
+  await expect(page.locator('.bs-list .empty')).toHaveText('Basalt is offline.');
+  expect(await asked()).toBe(true);
+  // without it neither the boot nor a bridge refresh asks: every ask keeps the agent polling the engine
+  await page.evaluate((c) => { localStorage.clear(); localStorage.setItem('pb-demo-config', JSON.stringify(c)); }, withWidgets([{ id: 'clock', type: 'clock', x: 0, y: 0, w: 4, h: 4, options: {} }]));
+  await page.reload();
+  await page.waitForTimeout(1200); // the boot asks (setOnline, then the config's first load) have their moment
+  await page.evaluate(async () => { const { handleEvent } = await import('/panel/main.js'); handleEvent({ kind: 'refresh' }); });
+  await page.waitForTimeout(300);
+  expect(await asked()).toBe(false);
+});
+
 test('basalt goes offline and drops the connected display', async ({ page }) => {
   await open(page);
   await basalt(page, connected);
