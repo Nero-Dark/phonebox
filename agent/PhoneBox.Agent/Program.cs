@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using PhoneBox.Agent;
@@ -180,6 +181,7 @@ AddMonitor<SystemMonitor>(builder.Services);
 AddMonitor<MediaMonitor>(builder.Services);
 AddMonitor<QuotaMonitor>(builder.Services);
 AddMonitor<LlamaSwapMonitor>(builder.Services);
+AddMonitor<BasaltMonitor>(builder.Services);
 AddMonitor<ProcessMonitor>(builder.Services);
 AddMonitor<SessionMonitor>(builder.Services);
 AddMonitor<OpenCodeApprovals>(builder.Services);
@@ -624,6 +626,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     MqttConfig.Redact(settings);
     SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
     OllamaConfig.Redact(settings); // and the Ollama API key: "apiKeySet" instead
+    BasaltConfig.Redact(settings); // and the Basalt engine API key: "apiKeySet" instead
     ZaiConfig.Redact(settings); // and the Z.ai API key: "apiKeySet" instead
     MiniMaxConfig.Redact(settings); // and the MiniMax subscription key: "apiKeySet" instead
     OpenCodeGoConfig.Redact(settings); // and the OpenCode Go API key: "apiKeySet" instead
@@ -2173,6 +2176,39 @@ app.MapGet("/api/llamaswap", (LlamaSwapMonitor m) =>
         lastRequestAt = s.LastRequestAt,
         inflight = inflight.Count,
         inflightRequests = view
+    });
+});
+
+// The Basalt widget: the local engine's status and its own numbers, from the monitor's last refresh. Only
+// these fields leave the machine; the address and the API key stay on this computer.
+app.MapGet("/api/basalt", (BasaltMonitor m) =>
+{
+    // Every ask keeps the monitor's idle gate open: the engine is polled only while a widget shows this card.
+    m.NotePhoneAsk();
+    var s = m.ReadForPhone();
+    // A null snapshot means either no address, or an address whose first refresh has not finished yet: report
+    // which, so the widget can say "set the address" (not "offline") or "loading" (not "set the address").
+    if (s is null) return Results.Json(new { connected = false, configured = m.HasAddress, error = (string?)null });
+    var mt = s.Metrics;
+    return Results.Json(new
+    {
+        connected = s.Connected,
+        error = s.Error,
+        status = s.Status,
+        model = s.Model,
+        loaded = s.Loaded,
+        loading = s.Loading,
+        maxContext = s.MaxContext,
+        images = s.Images,
+        models = s.Models,
+        version = mt?.Version,
+        state = mt?.State,
+        tokS = mt?.TokS,
+        slots = mt is null ? null : new { total = mt.SlotsTotal, active = mt.SlotsActive, queueDepth = mt.QueueDepth },
+        kv = mt is null ? null : new { used = mt.KvUsed, capacity = mt.KvCapacity },
+        totals = mt is null ? null : new { requests = mt.Requests, prompt = mt.PromptTokens, reused = mt.ReusedTokens },
+        history = mt?.History,
+        experts = mt is null || mt.ExpertTier is null ? null : new { total = mt.ExpertTotal, slots = mt.ExpertSlots, tier = mt.ExpertTier, routed = mt.ExpertRouted },
     });
 });
 

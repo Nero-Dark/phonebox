@@ -123,6 +123,9 @@ public sealed class AgentConfig
     /// <summary>Usage stats of the local llama-swap LLM router; off until its address is entered.</summary>
     [JsonConverter(typeof(LlamaSwapSectionJsonConverter))]
     public LlamaSwapConfig LlamaSwap { get; set; } = new();
+    /// <summary>The local Basalt inference engine on the Basalt widget (status, models and chat); off until its address is entered.</summary>
+    [JsonConverter(typeof(LenientSectionJsonConverter<BasaltConfig>))]
+    public BasaltConfig Basalt { get; set; } = new();
     /// <summary>OpenCode prompts and sessions on the phone; everything is off until the settings page turns it on.</summary>
     [JsonPropertyName("opencode")]
     public OpenCodeConfig OpenCode { get; set; } = new();
@@ -1781,6 +1784,47 @@ public sealed class OllamaConfig
     }
 }
 
+/// <summary>
+/// The local Basalt inference engine (the OpenAI-compatible server behind basalt-hub): where it listens, the API
+/// key its /v1 endpoints require and how often the widget's data is polled. Nothing is polled while the address
+/// is empty. The API key is write-only, like the Ollama one.
+/// </summary>
+public sealed class BasaltConfig
+{
+    /// <summary>The server address, e.g. <c>http://127.0.0.1:8080</c> (empty = off).</summary>
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string Url { get; set; } = "";
+    /// <summary>The engine's API key. Settings may write it but never read it.</summary>
+    public string? ApiKey { get; set; }
+    /// <summary>How often the server is polled, in seconds (10 to 3600).</summary>
+    [JsonConverter(typeof(BasaltRefreshJsonConverter))]
+    public int RefreshSeconds { get; set; } = DefaultRefreshSeconds;
+
+    internal const int DefaultRefreshSeconds = 30;
+
+    /// <summary>The settings page's copy: "apiKeySet" instead of the key, as for the Ollama key.</summary>
+    internal static void Redact(System.Text.Json.Nodes.JsonObject config)
+    {
+        if (config["basalt"] is not System.Text.Json.Nodes.JsonObject basalt) return;
+        var set = basalt["apiKey"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var k) && k.Length > 0;
+        basalt.Remove("apiKey");
+        basalt["apiKeySet"] = set;
+    }
+
+    /// <summary>A save without a key (the page never had it) keeps the stored one, but only for the address it
+    /// was saved for: a save that moves the address without knowing the key cannot have it sent somewhere else
+    /// (the rule every address-bound secret follows, see <see cref="SettingsSecrets.Keep"/>). "" clears it. The
+    /// proposed address is normalized first: the save runs before the config's own normalization, and the stored
+    /// one is already in its normalized form ("localhost:8080" and "http://localhost:8080" are the same place).</summary>
+    internal static bool KeepApiKey(AgentConfig? proposed, BasaltConfig stored)
+    {
+        if (proposed?.Basalt is not { ApiKey: null } basalt || stored.ApiKey is null) return false;
+        if (ConfigStore.NormalizeBasaltUrl(basalt.Url) != stored.Url) return false;
+        basalt.ApiKey = stored.ApiKey;
+        return true;
+    }
+}
+
 public sealed class ZaiConfig
 {
     /// <summary>
@@ -2178,6 +2222,7 @@ public sealed partial class ConfigStore(string path)
         var kept = MqttConfig.KeepPassword(proposed, current.Mqtt);
         kept |= SlackConfig.KeepToken(proposed, current.Slack);
         kept |= OllamaConfig.KeepApiKey(proposed, current.Ollama);
+        kept |= BasaltConfig.KeepApiKey(proposed, current.Basalt);
         kept |= ZaiConfig.KeepApiKey(proposed, current.Zai);
         kept |= MiniMaxConfig.KeepApiKey(proposed, current.MiniMax);
         kept |= OpenCodeGoConfig.KeepApiKey(proposed, current.OpenCodeGo);
@@ -2705,6 +2750,10 @@ public sealed partial class ConfigStore(string path)
         c.LlamaSwap ??= new();
         c.LlamaSwap.Url = NormalizeLlamaSwapUrl(c.LlamaSwap.Url);
         c.LlamaSwap.RefreshSeconds = Math.Clamp(c.LlamaSwap.RefreshSeconds, 10, 3600);
+        c.Basalt ??= new();
+        c.Basalt.Url = NormalizeBasaltUrl(c.Basalt.Url);
+        c.Basalt.RefreshSeconds = Math.Clamp(c.Basalt.RefreshSeconds, 10, 3600);
+        c.Basalt.ApiKey = string.IsNullOrWhiteSpace(c.Basalt.ApiKey) ? null : c.Basalt.ApiKey.Trim();
         c.OpenCode.TimeoutSec = Math.Clamp(c.OpenCode.TimeoutSec, 10, 3600);
         c.Vibe.TimeoutSec = Math.Clamp(c.Vibe.TimeoutSec, 10, 3600);
         c.OpenCode.AlwaysCountdownSec = Math.Clamp(c.OpenCode.AlwaysCountdownSec, 0, 60);
@@ -3367,6 +3416,11 @@ public sealed partial class ConfigStore(string path)
             && !string.IsNullOrWhiteSpace(parsed.Host) ? candidate : "";
     }
 
+    /// <summary>The Basalt engine's address is normalized exactly like the llama-swap router's: an http(s) base
+    /// address with no query or fragment. The engine's endpoints (health, v1/models, v1/chat/completions) are
+    /// joined onto it as relative paths.</summary>
+    internal static string NormalizeBasaltUrl(string? u) => NormalizeLlamaSwapUrl(u);
+
     // ToLowerInvariant keeps the Turkish capital İ (U+0130) as it is, so it is mapped by hand like the other letters
     private static string Slug(string s) => NonSlug().Replace(s.ToLowerInvariant()
         .Replace('İ', 'i').Replace('ı', 'i').Replace('ğ', 'g').Replace('ü', 'u').Replace('ş', 's').Replace('ö', 'o').Replace('ç', 'c'), "-").Trim('-');
@@ -3729,6 +3783,31 @@ internal sealed class LlamaSwapRefreshJsonConverter : JsonConverter<int>
         }
         reader.Skip();
         return LlamaSwapConfig.DefaultRefreshSeconds;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+
+/// <summary>
+/// basalt.refreshSeconds: a whole number is kept (Normalize clamps it to 10-3600), a fractional or out-of-range
+/// number is rounded into that range, and anything else (null, a string, a boolean) is the 30-second default -
+/// never an exception that would cost the rest of the file. The same shape as <see cref="LlamaSwapRefreshJsonConverter"/>
+/// with the Basalt default.
+/// </summary>
+internal sealed class BasaltRefreshJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number)
+        {
+            if (reader.TryGetInt32(out var n)) return n;
+            if (reader.TryGetDouble(out var d) && double.IsFinite(d)) return (int)Math.Round(Math.Clamp(d, 10, 3600));
+            return BasaltConfig.DefaultRefreshSeconds;
+        }
+        reader.Skip();
+        return BasaltConfig.DefaultRefreshSeconds;
     }
 
     public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);

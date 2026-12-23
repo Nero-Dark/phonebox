@@ -209,6 +209,10 @@ public static class Lan
         || path == "/api/conversation/process"
         // the Synced lyrics widget: the playing track's lyrics (LRCLIB is asked only for a widget with its lookup on)
         || path == "/api/lyrics" || path == "/api/wallpaper" || path == "/api/font" || path == "/api/llamaswap"
+        // the Basalt widget: the engine's status and its own numbers (speed, slot and cache pressure, totals,
+        // the expert map) - aggregates only, nothing from a chat. The address and API key stay on this computer;
+        // the engine is asked for its metrics by the agent alone.
+        || path == "/api/basalt"
         // a plugin's bundle (#40): its widget documents, declared reads and strings, served only for a plugin that is on, whose
         // files match what the user approved and that a widget on an enabled page uses, with one uniform 404 otherwise. An
         // exact path: /api/plugins/* (installing, approving, switching) stays local

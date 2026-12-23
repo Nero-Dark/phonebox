@@ -481,6 +481,18 @@ Last updated: 2026-12-23 (PhoneBox 0.13.0).
   sent. Each in-flight request's path (`req_path`) and response byte count (`resp_bytes`) are parsed and kept in
   memory with that list; they are never sent to the phone, written to disk or logged. Clearing the address stops the
   polling and the stream.
+- **Basalt stats** (off by default; **Settings › General › Basalt engine**): while the Basalt engine's address
+  is set, the agent asks the [Basalt](https://github.com/ersinkoc/basalt-hub) engine you point it at (its `/health`
+  endpoint always, and `/v1/models` and `/metrics` too when an API key is set) on a configurable interval
+  (default: every 30 seconds), and only while a widget on a phone shows the card. Each request carries the
+  `User-Agent: PhoneBox/<version>` header. What reaches the phone from the poll is the health answer, the model list
+  and the engine's own numbers — the connection state, the status line, the loaded model's name, whether it is
+  loading or asleep, its context size and image support, each model's id, the engine's version, the live decode
+  speed with its recent window, the slot and KV-cache pressure, the request totals and the expert map (where each
+  expert lives and where the last request's lookups went) — and nothing else: no prompts, no responses, no chat.
+  The engine's API key (a write-only setting, like the Ollama key) is added by the agent to the requests it makes,
+  so it never appears on the phone; the phone's own pairing token is never sent to the engine. Clearing the address
+  stops the polling.
 - **OpenCode sessions (off by default):** with Settings › General › "Show OpenCode sessions" on, the agent asks
   OpenCode's own background service — the native one, and the one inside each running WSL distro — for its recent
   sessions: the same local HTTP API the desktop app uses, authenticated with the password OpenCode wrote to

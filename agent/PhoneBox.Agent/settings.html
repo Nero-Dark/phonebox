@@ -1624,6 +1624,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       </div>
 
       <div class="card" data-area="ai">
+        <h3 data-i18n="s.basalt.title">Basalt engine</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.basalt.hint">Show the local Basalt engine's status on a Basalt widget: the live decode speed, the expert map, the slot and cache pressure, the request totals and the models (off by default). The agent asks the engine over your usual PhoneBox link, USB and Wi-Fi alike, and only while a widget shows it. The API key stays on this computer.</p>
+        <div class="field" style="max-width:420px;margin-bottom:8px"><label for="basaltUrl" data-i18n="s.basalt.url">Server address (empty = off)</label><input id="basaltUrl" type="text" data-bind="basalt.url" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false"></div>
+        <div class="field" style="max-width:420px;margin-bottom:8px"><label for="basaltKey" data-i18n="s.basalt.key">API key (the engine's, for its /v1 and /metrics endpoints)</label><input id="basaltKey" type="password" autocomplete="new-password" spellcheck="false"><button class="btn sm" id="basaltKeyRemove" hidden data-i18n="s.basalt.keyRemove">Remove the saved key</button></div>
+        <div class="field" style="max-width:420px"><label for="basaltRefresh" data-i18n="s.basalt.refresh">Refresh every (seconds)</label><input id="basaltRefresh" type="number" min="10" max="3600" data-bind="basalt.refreshSeconds" data-type="int"></div>
+      </div>
+
+      <div class="card" data-area="ai">
         <h3 data-i18n="s.approvals.title">AI coding agent permission prompts</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.approvals.hint">When Codex or Claude Code asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.</p>
         <label class="check"><input type="checkbox" data-bind="display.confirmHighRiskSecondTap"> <span data-i18n="s.approvals.confirmHighRiskSecondTap">Confirm high-risk Allow with a second tap</span></label>
@@ -5850,6 +5858,23 @@ $('ollamaKey').oninput = () => {
   changed();
 };
 $('ollamaKeyRemove').onclick = () => { markRemoving(cfg.ollama); cfg.ollama.apiKey = ''; $('ollamaKey').value = ''; renderOllamaKey(); changed(); };
+// Basalt: the API key is write-only like the Ollama one ("apiKeySet" instead); "Remove" sends an empty one
+function renderBasaltKey() {
+  const saved = !!cfg.basalt.apiKeySet && cfg.basalt.apiKey !== '';
+  // an empty key from Apply JSON removes the saved one, as Remove does (Ollama does the same)
+  if (cfg.basalt.apiKeySet && cfg.basalt.apiKey === '') markRemoving(cfg.basalt);
+  $('basaltKey').value = typeof cfg.basalt.apiKey === 'string' ? cfg.basalt.apiKey : '';
+  $('basaltKey').placeholder = saved ? '••••••••' : '';
+  $('basaltKeyRemove').hidden = !saved;
+}
+$('basaltKey').oninput = () => {
+  if ($('basaltKey').value) cfg.basalt.apiKey = $('basaltKey').value;
+  // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+  else if (cfg.basalt.apiKeySet && cfg.basalt.removing) cfg.basalt.apiKey = '';
+  else delete cfg.basalt.apiKey;
+  changed();
+};
+$('basaltKeyRemove').onclick = () => { markRemoving(cfg.basalt); cfg.basalt.apiKey = ''; $('basaltKey').value = ''; renderBasaltKey(); changed(); };
 // Z.ai: the API key is write-only like the Ollama one ("apiKeySet" instead); "Remove" sends an empty one
 function renderZaiKey() {
   const saved = !!cfg.zai.apiKeySet && cfg.zai.apiKey !== '';
@@ -8940,6 +8965,7 @@ function bindForm() {
   renderTrello();
   renderGitea();
   renderOllamaKey();
+  renderBasaltKey();
   renderZaiKey();
   renderMinimaxKey();
   renderOpenCodeGoKey();
@@ -9286,6 +9312,7 @@ function fillDefaults() {
   cfg.trello ??= { enabled: false };
   cfg.gitea ??= { enabled: false };
   cfg.ollama ??= {};
+  cfg.basalt ??= { url: '', refreshSeconds: 30 };
   cfg.zai ??= {};
   cfg.minimax ??= {};
   cfg.opencodeGo ??= {};
