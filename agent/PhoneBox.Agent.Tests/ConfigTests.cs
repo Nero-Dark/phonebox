@@ -295,6 +295,54 @@ public class ConfigTests
         Assert.Equal(refresh, c.LlamaSwap.RefreshSeconds);
     }
 
+    [Theory(DisplayName = "A wrong type in the Basalt refreshSeconds falls back to the 30-second default, and the rest still loads")]
+    [InlineData("""{"url":"localhost:8080","refreshSeconds":null}""", "http://localhost:8080", 30)]
+    [InlineData("""{"url":"localhost:8080","refreshSeconds":"30"}""", "http://localhost:8080", 30)]
+    [InlineData("""{"url":"localhost:8080","refreshSeconds":12.6}""", "http://localhost:8080", 13)]
+    [InlineData("""{"url":"localhost:8080","refreshSeconds":99999999999}""", "http://localhost:8080", 3600)]
+    [InlineData("""{"url":"localhost:8080","refreshSeconds":0}""", "http://localhost:8080", 10)]
+    [InlineData("""{"url":42,"refreshSeconds":20}""", "", 20)]
+    [InlineData("""{"url":null}""", "", 30)]
+    [InlineData("null", "", 30)]
+    [InlineData("5", "", 30)]
+    public void BasaltWrongTypesKeepTheRestOfTheConfig(string section, string url, int refresh)
+    {
+        var c = Load($$"""{ "basalt": {{section}}, "pages": [ { "title": "Kept", "widgets": [ { "type": "clock" } ] } ] }""");
+        Assert.Equal("Kept", Assert.Single(c.Pages).Title); // the saved pages load, not the defaults
+        Assert.Equal(url, c.Basalt.Url);
+        Assert.Equal(refresh, c.Basalt.RefreshSeconds);
+    }
+
+    [Fact(DisplayName = "The Basalt key is kept only for the address it was saved for")]
+    public void BasaltKeyStaysWithItsAddress()
+    {
+        static AgentConfig Proposed(string url, string? key) => new() { Basalt = new BasaltConfig { Url = url, ApiKey = key } };
+        static BasaltConfig Stored(string url, string? key) => new() { Url = url, ApiKey = key };
+
+        // the same address, the key left out (the page never had it): kept
+        var same = Proposed("http://h:1", null);
+        Assert.True(BasaltConfig.KeepApiKey(same, Stored("http://h:1", "k1")));
+        Assert.Equal("k1", same.Basalt.ApiKey);
+
+        // the same place typed without a scheme: kept - the save runs before the config's own normalization
+        var bare = Proposed("h:1", null);
+        Assert.True(BasaltConfig.KeepApiKey(bare, Stored("http://h:1", "k1")));
+        Assert.Equal("k1", bare.Basalt.ApiKey);
+
+        // a different address: not kept - the key must not follow it somewhere else
+        var moved = Proposed("http://other:2", null);
+        Assert.False(BasaltConfig.KeepApiKey(moved, Stored("http://h:1", "k1")));
+        Assert.Null(moved.Basalt.ApiKey);
+
+        // "": an explicit empty key is a clearing, not "left out"
+        var cleared = Proposed("http://h:1", "");
+        Assert.False(BasaltConfig.KeepApiKey(cleared, Stored("http://h:1", "k1")));
+        Assert.Equal("", cleared.Basalt.ApiKey);
+
+        // nothing stored: nothing to keep
+        Assert.False(BasaltConfig.KeepApiKey(Proposed("http://h:1", null), Stored("http://h:1", null)));
+    }
+
     [Fact]
     public void EmptyConfigGetsTheDefaultPagesAndFreshTokens()
     {
