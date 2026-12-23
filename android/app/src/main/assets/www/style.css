@@ -3736,6 +3736,38 @@ body[data-theme="white"] .w-lyrics.staged { background: #0e0d12; border-color: t
 .ls-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 7px rgba(16, 185, 129, .7); margin-inline-end: 6px; position: relative; top: 2px; }
 .ls-dot.on { background: #f59e0b; box-shadow: 0 0 7px rgba(245, 158, 11, .8); }
 
+/* Basalt widget: the local inference engine's status - live speed, slot and cache pressure, totals, models */
+.w-basalt { padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; }
+.bs-list { flex: 1; min-height: 0; display: grid; gap: 7px; overflow-y: auto; align-content: start; padding: 2px 0; }
+.bs-hero { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bs-hero-n { display: inline-flex; align-items: baseline; gap: 6px; flex: none; min-width: 0; }
+.bs-hero-v { font-size: clamp(20px, 24cqh, 30px); font-weight: 500; letter-spacing: -0.02em; line-height: 1.05; }
+.bs-hero-u { font-size: 12px; font-weight: 600; color: var(--muted); }
+.bs-spark-w { flex: 1; min-width: 40px; height: 26px; display: flex; }
+.bs-spark { width: 100%; height: 100%; }
+.bs-spark polyline { fill: none; stroke: #10b981; stroke-width: 1.5; }
+.bs-exp { display: grid; gap: 5px; min-width: 0; }
+.bs-exp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.bs-exp-held { font-size: 11px; font-weight: 600; color: var(--muted); }
+.bs-exp-map svg { width: 100%; height: auto; display: block; }
+.bs-exp-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); }
+.bs-leg-item { display: inline-flex; align-items: center; gap: 5px; }
+.bs-sw { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.bs-stats { display: grid; gap: 4px; min-width: 0; }
+.bs-stat { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+.bs-k { color: var(--muted); flex: none; }
+.bs-v { color: var(--text); text-align: end; word-break: break-word; direction: ltr; unicode-bidi: isolate; }
+.bs-models { display: grid; gap: 3px; min-width: 0; }
+.bs-model-row { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; min-width: 0; }
+.bs-mdot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #6b7280; position: relative; top: -1px; }
+.bs-mdot.loaded { background: #10b981; }
+.bs-mdot.asleep { background: #f59e0b; }
+.bs-mid { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bs-mstate { margin-inline-start: auto; flex: none; font-size: 11px; font-weight: 600; color: var(--muted); }
+.bs-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #6b7280; margin-inline-end: 6px; position: relative; top: 2px; }
+.bs-dot.on { background: #10b981; box-shadow: 0 0 7px rgba(16, 185, 129, .7); }
+.bs-dot.off { background: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, .7); }
+
 /* Prayer times (widgets/prayer-times.js): offline daily schedule and live countdown to the next prayer */
 .w-prayer-times { padding: 9px 12px 8px; display: flex; flex-direction: column; gap: 6px; }
 .pt-next { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 5px; min-width: 0; }
